@@ -1,0 +1,1309 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Life Goal Money Planner</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #edf3f0;
+      --surface: #fff;
+      --ink: #162f2a;
+      --muted: #405d56;
+      --border: #cadad4;
+      --control: #829b92;
+      --accent: #145749;
+      --danger: #9a2b27;
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --page: #152420;
+      --surface: #20332d;
+      --ink: #edf6f2;
+      --muted: #b9cfc5;
+      --border: #40584e;
+      --control: #769184;
+      --accent: #9ddfc8;
+      --danger: #ffaaa5;
+    }
+
+    .theme-toggle { margin: 0 0 .75rem; padding: .4rem .7rem; }
+    #goal-draft textarea {
+      display: block;
+      width: 100%;
+      margin-top: .25rem;
+      padding: .55rem .7rem;
+      border: 1px solid var(--control);
+      border-radius: .55rem;
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+    }
+    #draft-status:empty, .review-price[hidden] { display: none; }
+    .expense-table .review-price { margin: .3rem 0 0; padding: .25rem .4rem; font-size: .875rem; }
+    #draft-preview table { min-width: 28rem; }
+
+    #storage-note { margin: .6rem 0 0; color: var(--muted); font-size: .875rem; }
+    #rollover label { margin: .75rem 0; }
+    #rollover label[hidden] { display: none; }
+    #rollover select {
+      display: block;
+      width: 100%;
+      padding: .55rem .7rem;
+      border: 1px solid var(--control);
+      border-radius: .55rem;
+      font: inherit;
+      background: var(--surface);
+      color: var(--ink);
+    }
+    #rollover-error { color: var(--danger); }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--ink);
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+
+    main {
+      width: min(calc(100% - 2rem), 63rem);
+      margin: clamp(2rem, 8vw, 5rem) auto;
+    }
+
+    h1 {
+      font-size: clamp(1.85rem, 5vw, 2.75rem);
+      line-height: 1.1;
+      letter-spacing: -.04em;
+      margin: 0;
+    }
+
+    h2 {
+      font-size: 1.2rem;
+      margin-top: 0;
+    }
+
+    header p,
+    small {
+      color: var(--muted);
+    }
+
+    form,
+    #results {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: clamp(1rem, 4vw, 1.75rem);
+      margin-top: 1.25rem;
+    }
+
+    fieldset {
+      min-width: 0;
+      border: 0;
+      padding: 0;
+      margin: 0;
+    }
+
+    .fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      min-width: 0;
+    }
+
+    small {
+      display: block;
+      font-size: .875rem;
+      font-weight: 400;
+      margin-top: .25rem;
+    }
+
+    input,
+    button {
+      font: inherit;
+      border-radius: .55rem;
+    }
+
+    input {
+      display: block;
+      width: 100%;
+      border: 1px solid var(--control);
+      padding: .55rem .7rem;
+      margin-top: .25rem;
+      color: inherit;
+    }
+
+    button {
+      background: #145749;
+      color: #fff;
+      border: 0;
+      padding: .65rem 1rem;
+      font-weight: 650;
+      margin-top: 1.25rem;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .65;
+      cursor: wait;
+    }
+
+    :focus-visible {
+      outline: 3px solid #287d6b;
+      outline-offset: 3px;
+    }
+
+    #error,
+    .shortfall {
+      color: var(--danger);
+    }
+
+    #status,
+    #error {
+      margin-bottom: 0;
+    }
+
+    #status:empty,
+    #error:empty {
+      display: none;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-variant-numeric: tabular-nums;
+    }
+
+    caption {
+      text-align: left;
+      font-weight: 600;
+      margin-bottom: .35rem;
+    }
+
+    th,
+    td {
+      padding: .45rem .1rem;
+      border-bottom: 1px solid #dbe5e1;
+      text-align: left;
+    }
+
+    th:last-child,
+    td:last-child {
+      text-align: right;
+    }
+
+    .expenses { margin-top: 1.75rem; }
+    .expense-heading, .new-category, .expense-group summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem 1rem;
+      flex-wrap: wrap;
+    }
+    .expense-heading h2, .new-category input, .new-category button { margin: 0; }
+    .new-category input { width: 12rem; max-width: 100%; }
+    .secondary { background: var(--page); color: var(--accent); }
+    .expense-group { border: 1px solid var(--border); border-radius: .65rem; margin-top: .75rem; }
+    .expense-group summary {
+      display: list-item;
+      cursor: pointer;
+      padding: .7rem .85rem;
+      font-weight: 650;
+      overflow-wrap: anywhere;
+    }
+    .category-total { float: right; margin-left: .75rem; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .expense-scroll { overflow: auto; border-block: 1px solid var(--border); }
+    .expense-table { min-width: 51rem; }
+    .expense-table th, .expense-table td { padding: .35rem .45rem; white-space: nowrap; }
+    .expense-table th { background: var(--page); font-size: .875rem; }
+    .expense-table input, .expense-table select {
+      width: 100%;
+      min-width: 0;
+      margin: 0;
+      padding: .35rem .45rem;
+      border: 1px solid var(--control);
+      border-radius: .35rem;
+      font: inherit;
+      color: inherit;
+      background: var(--surface);
+    }
+    .expense-table input[type="checkbox"] { width: auto; accent-color: var(--accent); }
+    .expense-table input[type="number"] { width: 4.25rem; }
+    .expense-table [name="unit_price"] { width: 8.5rem; text-align: right; }
+    .expense-table [name="expense_name"] { min-width: 10rem; }
+    .suggested-month { color: var(--muted); margin-left: .25rem; font-size: .75rem; }
+    .expense-table [name="move"] { width: 6rem; }
+    .expense-table .row-total { text-align: right; font-variant-numeric: tabular-nums; }
+    .expense-table .is-excluded td:not(:first-child):not(:last-child) { opacity: .6; }
+    .expense-table .remove-expense { margin: 0; padding: .3rem .5rem; }
+    .add-item { margin: .45rem .85rem; }
+
+    #advice { margin: 1.25rem 0; }
+    #advice h3 { margin: 0 0 .4rem; }
+    #advice-status:empty, #advice-cards:empty { display: none; }
+    #advice-status { color: var(--muted); }
+    #advice-cards { padding-inline-start: 1.35rem; }
+    #advice-cards li { margin: .55rem 0; padding: .65rem .75rem; background: var(--page); border-radius: .5rem; }
+    #advice-cards p { margin: .25rem 0 0; }
+    .advice-fact { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    .forecast-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+      gap: .75rem;
+    }
+    .forecast-stats div { padding: .75rem; background: var(--page); border-radius: .55rem; }
+    .forecast-stats dt { font-size: .875rem; }
+    .forecast-stats dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+    #balance-chart { display: block; width: 100%; height: auto; }
+    .spend-summary { margin: 1.25rem 0; }
+    .spend-summary h3 { margin-bottom: .5rem; }
+    @media (max-width: 29rem) {
+      .fields {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <header>
+      <button id="theme-toggle" class="secondary theme-toggle" type="button">Use dark mode</button>
+      <h1>Life Goal Money Planner</h1>
+      <p>Project your monthly balance and see how much you need to save.</p>
+    </header>
+    <p id="storage-note" role="status"></p>
+    <form id="rollover" hidden>
+      <h2 id="rollover-title">Review your plan for the new month</h2>
+      <p>Future expenses keep their calendar dates. Enter your current starting savings and review any payments from earlier months.</p>
+      <label>Current starting savings (₹)
+        <input name="review_savings" type="text" inputmode="decimal" data-money required>
+      </label>
+      <div id="rollover-items"></div>
+      <p id="rollover-error" role="alert"></p>
+      <button type="submit">Continue to forecast</button>
+    </form>
+    <form id="goal-draft">
+      <h2>Draft or edit expenses</h2>
+      <label>Describe a goal or request an edit
+        <textarea name="goal" rows="3" maxlength="2000" required placeholder="Example: Move catering to month 4"></textarea>
+      </label>
+      <button type="submit" value="draft">Draft expenses</button>
+      <button type="submit" value="edit" class="secondary">Suggest edits</button>
+      <p id="draft-status" role="status"></p>
+      <div id="draft-preview" hidden>
+        <p>Review the proposed changes, including suggested months. You can adjust dates and confirm price estimates in the expense table.</p>
+        <div class="expense-scroll">
+          <table>
+            <thead><tr></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <button type="button" id="apply-draft">Add to plan</button>
+        <button type="button" class="secondary" id="cancel-draft">Cancel</button>
+      </div>
+    </form>
+    <form id="plan">
+      <fieldset>
+        <div class="fields">
+          <label>Starting savings (₹)
+            <input name="starting_savings" type="text" inputmode="decimal" data-money required>
+          </label>
+          <label>Monthly contribution (₹)
+            <input name="monthly_saving" type="text" inputmode="decimal" data-money required
+              aria-describedby="contribution-note">
+            <small id="contribution-note">Includes a contribution this month.</small>
+          </label>
+          <label>Annual return (%)
+            <input name="annual_return_percent" type="number" min="-99.99" step="0.01" value="6" required>
+          </label>
+          <label>Expected gift (₹)
+            <input name="gift_amount" type="text" inputmode="decimal" data-money>
+          </label>
+          <label>Gift month
+            <input name="gift_month" type="number" min="0" max="60" step="1" value="0" required>
+          </label>
+        </div>
+
+        <div class="expenses" aria-labelledby="expenses-heading">
+          <div class="expense-heading">
+            <h2 id="expenses-heading">Expenses</h2>
+            <div class="new-category">
+              <input id="category-name" aria-label="New category name" placeholder="New category name">
+              <button class="secondary" id="add-category" type="button">Add category</button>
+            </div>
+          </div>
+          <small>Month 0 is now. For monthly items, Qty is the number of months and Price is the monthly amount.</small>
+          <div id="expense-groups"></div>
+        </div>
+        <button type="submit">Analyze</button>
+      </fieldset>
+      <p id="status" role="status"></p>
+      <p id="error" role="alert"></p>
+    </form>
+    <section id="results" aria-labelledby="verdict" hidden>
+      <h2 id="verdict" aria-live="polite"></h2>
+      <dl class="forecast-stats">
+        <div><dt>Lowest balance</dt><dd id="lowest-balance"></dd></div>
+        <div><dt>Minimum monthly contribution</dt><dd id="minimum-saving"></dd></div>
+      </dl>
+      <p id="gift-note" hidden>The expected gift falls after the last expense in this forecast.</p>
+      <div id="advice" aria-labelledby="advice-heading">
+        <h3 id="advice-heading">What to review</h3>
+        <p id="advice-status" role="status"></p>
+        <ul id="advice-cards" aria-live="polite"></ul>
+      </div>
+      <canvas id="balance-chart" width="700" height="235" role="img" aria-label="Projected balance by month with a zero line. Exact figures are in the monthly balance table."></canvas>
+      <div class="spend-summary">
+        <h3>Spend by due date</h3>
+        <dl class="forecast-stats">
+          <div><dt>Months 0–3</dt><dd id="spend-soon"></dd><small>Keep funds readily available.</small></div>
+          <div><dt>Months 4–12</dt><dd id="spend-mid"></dd><small>Check that funds will be accessible when due.</small></div>
+          <div><dt>Months 13+</dt><dd id="spend-later"></dd><small>Review timing and how much fluctuation you can tolerate.</small></div>
+        </dl>
+      </div>
+      <table>
+        <caption>Monthly balances</caption>
+        <thead>
+          <tr>
+            <th scope="col">Month</th>
+            <th scope="col">Balance</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
+  <template id="category-template">
+    <details class="expense-group" open>
+      <summary><span class="category-title"></span><span class="category-total"></span></summary>
+      <div class="expense-scroll" role="region" tabindex="0">
+        <table class="expense-table">
+          <thead>
+            <tr>
+              <th scope="col">Include</th><th scope="col">Expense</th><th scope="col">Qty</th>
+              <th scope="col">Price (₹)</th><th scope="col">Month</th><th scope="col">Monthly</th>
+              <th scope="col" class="row-total">Total (₹)</th><th scope="col">Category</th><th scope="col">Remove</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <button class="secondary add-item" type="button">Add item</button>
+    </details>
+  </template>
+  <template id="expense-template">
+    <tr class="expense">
+      <td><input name="enabled" type="checkbox" aria-label="Include in forecast" checked></td>
+      <td><input name="expense_name" aria-label="Expense name" required></td>
+      <td><input name="quantity" type="number" min="1" step="1" value="1" aria-label="Quantity" required></td>
+      <td><input name="unit_price" type="text" inputmode="decimal" data-money aria-label="Unit price assumption (₹)" required><button type="button" class="secondary review-price" hidden>Confirm estimate</button></td>
+      <td><input name="due_month" type="number" min="0" max="60" step="1" aria-label="Due month" required><span class="suggested-month" hidden>Suggested</span></td>
+      <td><input name="recurring" type="checkbox" aria-label="Repeat monthly"></td>
+      <td class="row-total">—</td>
+      <td><select name="move" aria-label="Move to category"></select></td>
+      <td><button class="secondary remove-expense" type="button" aria-label="Remove expense">×</button></td>
+    </tr>
+  </template>
+
+  <script>
+    const form = document.querySelector("#plan");
+    const fields = form.querySelector("fieldset");
+    const status = document.querySelector("#status");
+    const error = document.querySelector("#error");
+    const results = document.querySelector("#results");
+    const adviceStatus = document.querySelector("#advice-status");
+    const adviceCards = document.querySelector("#advice-cards");
+    let activeAnalysis = null;
+    const verdict = document.querySelector("#verdict");
+    const balances = results.querySelector("tbody");
+
+    const groups = document.querySelector("#expense-groups");
+    const categoryName = document.querySelector("#category-name");
+    const addCategoryButton = document.querySelector("#add-category");
+    const categoryTemplate = document.querySelector("#category-template");
+    const template = document.querySelector("#expense-template");
+    const expenseField = (row, name) => row.querySelector('[name="' + name + '"]');
+
+    const indianDigits = new Intl.NumberFormat("en-IN");
+
+    const draftForm = document.querySelector("#goal-draft");
+    const draftStatus = document.querySelector("#draft-status");
+    const draftPreview = document.querySelector("#draft-preview");
+    const draftHeaders = draftPreview.querySelector("thead tr");
+    const draftRows = draftPreview.querySelector("tbody");
+    const applyDraft = document.querySelector("#apply-draft");
+    let pendingSuggestion = null;
+
+    function clearDraft() {
+      pendingSuggestion = null;
+      draftPreview.hidden = true;
+      draftStatus.textContent = "";
+    }
+
+    function editSnapshot(plan) {
+      return plan.categories.flatMap((category) => category.items.map((item) => ({
+        id: item.id,
+        name: item.name,
+        category: category.name,
+        quantity: item.quantity === "" ? null : Number(item.quantity),
+        unit_price: parseMoneyInput(item.price) ? formatMoney(parseMoneyInput(item.price)).replace(/[₹,]/g, "") : null,
+        due_month: item.due === null ? null : item.due - plan.month,
+        recurring: item.recurring,
+        enabled: item.enabled,
+      })));
+    }
+
+    function editVersion(plan) {
+      return JSON.stringify(plan.categories.map(({ name, items }) => ({
+        name,
+        items: items.map((item) => ({ ...item, price: restoreMoney(item.price) })),
+      })));
+    }
+
+    function editIsCurrent(version) {
+      if (version !== editVersion(snapshotPlan())) return false;
+      try {
+        return storageUnavailable || localStorage.getItem(planKey) === lastSaved;
+      } catch {
+        return true;
+      }
+    }
+
+    function discardStaleEdit() {
+      clearDraft();
+      draftStatus.textContent = "The expense rows changed. Request a fresh edit.";
+    }
+
+    function formatExpense(row) {
+      const price = row.unit_price == null ? "price unset" : formatMoney(row.unit_price);
+      const schedule = row.due_month == null ? "month unset" : "month " + row.due_month
+        + (row.estimated_due_month ? " (suggested)" : "");
+      const quantity = row.quantity == null ? "quantity unset" : "qty " + row.quantity;
+      return (row.name || "Unnamed expense") + " · " + row.category + " · " + quantity + " · " + price
+        + (row.estimated_price ? " (estimate)" : "") + " · " + schedule
+        + (row.recurring ? " · monthly" : "") + (row.enabled === false ? " · excluded" : "");
+    }
+
+    function editPreview(proposal, previous) {
+      const byId = new Map(previous.map((row) => [row.id, row]));
+      return [
+        ...proposal.additions.map((item) => ["Add", "—", formatExpense(item)]),
+        ...proposal.updates.map((item) => {
+          const before = byId.get(item.id);
+          const changes = Object.fromEntries(Object.entries(item).filter(([, value]) => value !== null));
+          return ["Update", formatExpense(before), formatExpense({
+            ...before, ...changes, estimated_price: changes.unit_price !== undefined,
+          })];
+        }),
+        ...proposal.removals.map((id) => ["Remove", formatExpense(byId.get(id)), "—"]),
+      ];
+    }
+
+    function showSuggestion(headers, rows) {
+      draftHeaders.replaceChildren();
+      draftRows.replaceChildren();
+      for (const title of headers) {
+        const header = document.createElement("th");
+        header.scope = "col";
+        header.textContent = title;
+        draftHeaders.append(header);
+      }
+      for (const values of rows) {
+        const row = draftRows.insertRow();
+        for (const value of values) row.insertCell().textContent = value;
+      }
+      draftPreview.hidden = false;
+    }
+
+    function appendDraftItem(plan, categoryName, item) {
+      let category = plan.categories.find((group) => group.name === categoryName);
+      if (!category) {
+        category = {name: categoryName, open: true, items: []};
+        plan.categories.push(category);
+      }
+      category.open = true;
+      category.items.push(item);
+    }
+
+    function applySuggestion(plan, response) {
+      const edits = "updates" in response;
+      if (edits) {
+        const updates = new Map(response.updates.map((row) => [row.id, row]));
+        const removals = new Set(response.removals);
+        const moved = [];
+        for (const category of plan.categories) {
+          category.items = category.items.filter((item) => {
+            if (removals.has(item.id)) return false;
+            const update = updates.get(item.id);
+            if (!update) return true;
+            for (const field of ["name", "quantity", "recurring", "enabled"]) {
+              if (update[field] != null) item[field] = update[field];
+            }
+            if (update.due_month != null) {
+              item.due = plan.month + update.due_month;
+              item.monthIsSuggested = false;
+            }
+            if (update.unit_price != null) {
+              item.price = update.unit_price;
+              item.priceNeedsReview = true;
+            }
+            if (update.category != null && update.category !== category.name) {
+              moved.push([update.category, item]);
+              return false;
+            }
+            return true;
+          });
+        }
+        for (const [category, item] of moved) appendDraftItem(plan, category, item);
+      }
+      for (const item of edits ? response.additions : response.items) {
+        appendDraftItem(plan, item.category, {
+          id: crypto.randomUUID(),
+          name: item.name,
+          quantity: String(item.quantity),
+          price: item.unit_price ?? "",
+          due: item.due_month === null ? null : plan.month + item.due_month,
+          enabled: true,
+          recurring: item.recurring,
+          priceNeedsReview: item.estimated_price,
+          monthIsSuggested: item.estimated_due_month,
+        });
+      }
+      return plan;
+    }
+
+    draftForm.elements.goal.addEventListener("input", clearDraft);
+    document.querySelector("#cancel-draft").addEventListener("click", () => {
+      clearDraft();
+      draftForm.elements.goal.focus();
+    });
+
+    draftForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const textarea = draftForm.elements.goal;
+      const buttons = Array.from(draftForm.querySelectorAll('button[type="submit"]'));
+      const mode = event.submitter?.value === "edit" ? "edit" : "draft";
+      const requestMonth = activeMonth;
+      const text = textarea.value.trim();
+      if (!text || buttons[0].disabled) return;
+      if (calendarMonth() !== requestMonth) {
+        showRollover(snapshotPlan(), calendarMonth());
+        return;
+      }
+
+      const plan = snapshotPlan();
+      const version = mode === "edit" ? editVersion(plan) : null;
+      const items = mode === "edit" ? editSnapshot(plan) : undefined;
+      clearDraft();
+      textarea.readOnly = true;
+      buttons.forEach((button) => { button.disabled = true; });
+      draftStatus.textContent = mode === "edit" ? "Proposing changes with local Qwen…" : "Drafting with local Qwen…";
+      try {
+        const response = await fetch("/api/suggest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({mode, text, items}),
+        });
+        const suggestion = await response.json();
+        if (draftForm.hidden || activeMonth !== requestMonth) return;
+        if (mode === "edit" && !editIsCurrent(version)) {
+          discardStaleEdit();
+          return;
+        }
+        if (!response.ok) {
+          draftStatus.textContent = typeof suggestion.detail === "string" ? suggestion.detail : "Could not suggest changes.";
+          return;
+        }
+        if (suggestion.clarification) {
+          draftStatus.textContent = suggestion.clarification;
+          return;
+        }
+        if (mode === "edit") {
+          showSuggestion(["Change", "Before", "After"], editPreview(suggestion, items));
+        } else {
+          showSuggestion(["Expense", "Category", "Qty", "Price (₹)", "Month"], suggestion.items.map((item) => [
+            item.name, item.category, item.quantity + (item.recurring ? " months" : ""),
+            item.unit_price == null ? "Enter price" : formatMoney(item.unit_price) + (item.estimated_price ? " (estimate)" : ""),
+            item.due_month === null ? "Choose month" : item.due_month + (item.estimated_due_month ? " (suggested)" : ""),
+          ]));
+        }
+        pendingSuggestion = { response: suggestion, version };
+        applyDraft.textContent = mode === "edit" ? "Apply changes" : "Add to plan";
+        draftStatus.textContent = mode === "edit" ? "Changes ready to review." : "Draft ready to review.";
+      } catch {
+        draftStatus.textContent = "Could not reach the planner. Your text is still here.";
+      } finally {
+        textarea.readOnly = false;
+        buttons.forEach((button) => { button.disabled = false; });
+      }
+    });
+
+    applyDraft.addEventListener("click", () => {
+      if (!pendingSuggestion) return;
+      if (calendarMonth() !== activeMonth) {
+        showRollover(snapshotPlan(), calendarMonth());
+        return;
+      }
+      const { response, version } = pendingSuggestion;
+      if (version !== null && !editIsCurrent(version)) {
+        discardStaleEdit();
+        return;
+      }
+      restorePlan(applySuggestion(snapshotPlan(), response));
+      clearResults();
+      savePlan();
+      clearDraft();
+      draftStatus.textContent = version !== null ? "Changes applied." : "Draft added to the expense table.";
+    });
+
+    const planKey = "life-goal-money-planner.plan.v1";
+    const themeKey = "life-goal-money-planner.theme";
+    const storageNote = document.querySelector("#storage-note");
+    const themeToggle = document.querySelector("#theme-toggle");
+    const rollover = document.querySelector("#rollover");
+    let activeMonth = calendarMonth();
+    let lastSaved;
+    let storageUnavailable = false;
+    let displayedBalances;
+
+    function calendarMonth(date = new Date()) {
+      return date.getFullYear() * 12 + date.getMonth();
+    }
+
+    function monthLabel(month) {
+      const date = new Date(Math.floor(month / 12), month % 12, 1);
+      return date.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+    }
+
+    function pastInstallments(item, month) {
+      const quantity = Number(item.quantity);
+      if (!item.recurring || !Number.isSafeInteger(quantity) || quantity < 1) return 0;
+      return Math.min(quantity, month - item.due);
+    }
+
+    function rollPastItem(item, month, choice, catchUpId) {
+      const elapsed = pastInstallments(item, month);
+      if (!elapsed) {
+        return [choice === "now" ? { ...item, due: month } : { ...item, enabled: false }];
+      }
+
+      const remaining = Number(item.quantity) - elapsed;
+      const rows = [remaining
+        ? { ...item, quantity: String(remaining), due: month }
+        : { ...item, enabled: false }];
+      if (Number(choice) > 0) {
+        rows.push({
+          ...item, id: catchUpId, name: (item.name.trim() || "Expense") + " (catch-up)",
+          quantity: choice, due: month, recurring: false,
+        });
+      }
+      return rows;
+    }
+
+    function snapshotPlan() {
+      const f = form.elements;
+      return {
+        month: activeMonth,
+        savings: f.starting_savings.value,
+        contribution: f.monthly_saving.value,
+        rate: f.annual_return_percent.value,
+        gift: f.gift_amount.value,
+        giftDue: f.gift_month.value === "" ? null : activeMonth + Number(f.gift_month.value),
+        categories: Array.from(groups.children, (group) => ({
+          name: group.dataset.category,
+          open: group.open,
+          items: Array.from(group.querySelectorAll(".expense"), (row) => {
+            const due = expenseField(row, "due_month").value;
+            return {
+              id: row.dataset.id,
+              name: expenseField(row, "expense_name").value,
+              quantity: expenseField(row, "quantity").value,
+              price: expenseField(row, "unit_price").value,
+              priceNeedsReview: !row.querySelector(".review-price").hidden,
+              monthIsSuggested: !row.querySelector(".suggested-month").hidden,
+              due: due === "" ? null : activeMonth + Number(due),
+              enabled: expenseField(row, "enabled").checked,
+              recurring: expenseField(row, "recurring").checked,
+            };
+          }),
+        })),
+      };
+    }
+
+    function savePlan() {
+      if (form.hidden || storageUnavailable) return;
+      try {
+        if (localStorage.getItem(planKey) !== lastSaved) {
+          storageNote.textContent = "Another tab changed the saved plan. Refresh to load it. Edits in this tab aren’t being saved.";
+          return;
+        }
+        const data = JSON.stringify(snapshotPlan());
+        if (data !== lastSaved) localStorage.setItem(planKey, data);
+        lastSaved = data;
+        if (storageNote.textContent !== "Plan saved in this browser.") {
+          storageNote.textContent = "Plan saved in this browser.";
+        }
+      } catch {
+        storageNote.textContent = "Browser storage is unavailable. This draft can be used in the current tab.";
+      }
+    }
+
+    function restoreMoney(value) {
+      const amount = parseMoneyInput(value);
+      return amount ? formatMoney(amount).slice(1) : value;
+    }
+
+    function restorePlan(plan) {
+      activeMonth = plan.month;
+      const f = form.elements;
+      f.starting_savings.value = restoreMoney(plan.savings);
+      f.monthly_saving.value = restoreMoney(plan.contribution);
+      f.annual_return_percent.value = plan.rate;
+      f.gift_amount.value = restoreMoney(plan.gift);
+      f.gift_month.value = plan.giftDue === null ? "" : plan.giftDue - activeMonth;
+
+      groups.replaceChildren();
+      for (const category of plan.categories) {
+        const group = addCategory(category.name);
+        group.open = category.open;
+        for (const item of category.items) addExpense(group, item);
+        updateCategoryTotal(group);
+      }
+      updateMoveOptions();
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.dataset.theme = theme;
+      themeToggle.textContent = theme === "dark" ? "Use light mode" : "Use dark mode";
+      if (displayedBalances && !results.hidden) drawBalanceChart(displayedBalances);
+    }
+
+    function startPlan() {
+      let plan;
+      try {
+        applyTheme(localStorage.getItem(themeKey) === "dark" ? "dark" : "light");
+        lastSaved = localStorage.getItem(planKey);
+        if (lastSaved !== null) {
+          plan = JSON.parse(lastSaved);
+          if (!Number.isInteger(plan?.month) || !Array.isArray(plan.categories)) throw new Error("Invalid saved plan");
+          if (plan.month === activeMonth) {
+            restorePlan(plan);
+            savePlan();
+          } else {
+            showRollover(plan, activeMonth);
+          }
+        } else {
+          addCategory("General");
+        }
+      } catch {
+        storageUnavailable = true;
+        groups.replaceChildren();
+        addCategory("General");
+        storageNote.textContent = "Couldn’t load a saved plan from this browser. Edits in this tab won’t be saved.";
+      }
+    }
+
+    function showRollover(plan, month) {
+      const reviewItems = document.querySelector("#rollover-items");
+      const savings = rollover.elements.review_savings;
+      const error = document.querySelector("#rollover-error");
+      const choices = new Map();
+      reviewItems.replaceChildren();
+      document.querySelector("#rollover-title").textContent = "Review your plan for " + monthLabel(month);
+
+      function addReviewField(description, input) {
+        const label = document.createElement("label");
+        label.textContent = description;
+        label.append(input);
+        reviewItems.append(label);
+      }
+
+      for (const category of plan.categories) {
+        for (const item of category.items) {
+          if (!item.enabled || item.due === null || item.due >= month) continue;
+          const elapsed = pastInstallments(item, month);
+          const name = (item.name.trim() || "Unnamed expense") + " · " + category.name;
+          if (elapsed) {
+            const input = Object.assign(document.createElement("input"), {
+              type: "number", min: "0", max: String(elapsed), step: "1", required: true,
+            });
+            addReviewField(name + " — how many of the " + elapsed + " elapsed payments are still owed?", input);
+            choices.set(item.id, input);
+          } else {
+            const select = document.createElement("select");
+            select.required = true;
+            select.append(new Option("Choose an action", ""), new Option("Already accounted for", "done"),
+              new Option("Still due this month", "now"));
+            addReviewField(name + " — originally due " + monthLabel(item.due), select);
+            choices.set(item.id, select);
+          }
+        }
+      }
+
+      const missedGift = plan.gift.trim() && plan.giftDue !== null && plan.giftDue < month;
+      const giftAction = document.createElement("select");
+      const giftOffset = Object.assign(document.createElement("input"), {
+        type: "number", min: "0", max: "60", step: "1", value: "0", required: true, disabled: true,
+      });
+      if (missedGift) {
+        giftAction.required = true;
+        giftAction.append(new Option("Choose an action", ""), new Option("Already received", "done"),
+          new Option("Still expected", "move"));
+        addReviewField("Gift originally expected in " + monthLabel(plan.giftDue), giftAction);
+        addReviewField("New gift month (0 is now)", giftOffset);
+        giftOffset.parentElement.hidden = true;
+        giftAction.addEventListener("change", () => {
+          giftOffset.disabled = giftAction.value !== "move";
+          giftOffset.parentElement.hidden = giftOffset.disabled;
+        });
+      }
+
+      savings.value = "";
+      savings.setCustomValidity("");
+      error.textContent = "";
+      clearDraft();
+      draftForm.hidden = true;
+      form.hidden = true;
+      clearResults();
+      rollover.hidden = false;
+      savings.focus();
+      rollover.onsubmit = (event) => {
+        event.preventDefault();
+        const amount = parseMoneyInput(savings.value);
+        if (!amount) {
+          error.textContent = "Enter your current starting savings, including money already received and with paid expenses deducted.";
+          savings.focus();
+          return;
+        }
+        const updated = {
+          ...plan,
+          month,
+          savings: amount,
+          gift: missedGift && giftAction.value === "done" ? "" : plan.gift,
+          giftDue: missedGift ? month + Number(giftOffset.value) : plan.giftDue,
+          categories: plan.categories.map((category) => ({
+            ...category,
+            items: category.items.flatMap((item) => {
+              const choice = choices.get(item.id);
+              return choice ? rollPastItem(item, month, choice.value, crypto.randomUUID()) : [item];
+            }),
+          })),
+        };
+        restorePlan(updated);
+        rollover.hidden = true;
+        draftForm.hidden = false;
+        form.hidden = false;
+        savePlan();
+        form.elements.starting_savings.focus();
+      };
+    }
+
+    function parseMoneyInput(value) {
+      const amount = value.trim().replace(/^₹\s*/, "");
+      const validAmount = /^(?:(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d{0,2})?|\.\d{1,2})$/;
+      return validAmount.test(amount) ? amount.replaceAll(",", "") : "";
+    }
+
+    function formatMoney(amount) {
+      const negative = amount.startsWith("-");
+      const [rupees, paise = ""] = amount.replace(/[-,]/g, "").split(".");
+      return (negative ? "−" : "") + "₹" + indianDigits.format(BigInt(rupees || "0"))
+        + "." + paise.padEnd(2, "0");
+    }
+
+    function validateMoneyInput(input) {
+      const amount = parseMoneyInput(input.value);
+      const review = input.closest(".expense")?.querySelector(".review-price");
+      let message = "";
+      if (input.value.trim() && !amount) {
+        message = "Enter a rupee amount with up to two decimal places.";
+      } else if (amount && !input.disabled && review && !review.hidden) {
+        message = "Confirm this price estimate or exclude the item before calculating.";
+      }
+      input.setCustomValidity(message);
+      return amount;
+    }
+
+    document.addEventListener("focusin", ({ target }) => {
+      if (!target.matches("[data-money]")) return;
+      const amount = parseMoneyInput(target.value);
+      if (amount) target.value = amount;
+    });
+    document.addEventListener("input", ({ target }) => {
+      if (target.matches("[data-money]")) validateMoneyInput(target);
+    });
+    document.addEventListener("focusout", ({ target }) => {
+      if (!target.matches("[data-money]")) return;
+      const amount = validateMoneyInput(target);
+      if (amount) target.value = formatMoney(amount).slice(1);
+    });
+
+
+    function drawBalanceChart(balances) {
+      const canvas = document.querySelector("#balance-chart");
+      const ctx = canvas.getContext("2d");
+      const palette = getComputedStyle(document.documentElement);
+      const amounts = balances.map((value) => Number(value.replaceAll(",", "")));
+      const upper = Math.max(0, ...amounts);
+      const lower = Math.min(0, ...amounts);
+      const spread = upper - lower || 1;
+      const left = 48;
+      const right = canvas.width - 44;
+      const top = 20;
+      const bottom = canvas.height - 40;
+      const x = (month) => left + (right - left) * month / Math.max(1, amounts.length - 1);
+      const y = (amount) => bottom - (bottom - top) * (amount - lower) / spread;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.font = "15px system-ui";
+      ctx.fillStyle = palette.getPropertyValue("--muted").trim();
+      ctx.fillText("₹0", 12, y(0) + 5);
+      ctx.fillText("Month 0", left, bottom + 28);
+      if (amounts.length > 1) {
+        ctx.textAlign = "right";
+        ctx.fillText("Month " + (amounts.length - 1), right, bottom + 28);
+        ctx.textAlign = "start";
+      }
+      ctx.beginPath();
+      ctx.strokeStyle = palette.getPropertyValue("--control").trim();
+      ctx.lineWidth = 1;
+      ctx.moveTo(left, y(0));
+      ctx.lineTo(right, y(0));
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.strokeStyle = palette.getPropertyValue("--accent").trim();
+      ctx.lineWidth = 3;
+      ctx.moveTo(x(0), y(amounts[0]));
+      for (let month = 1; month < amounts.length; month++) {
+        ctx.lineTo(x(month), y(amounts[month]));
+      }
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.fillStyle = palette.getPropertyValue("--accent").trim();
+      ctx.arc(x(amounts.length - 1), y(amounts.at(-1)), 4, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+    async function explainForecast(payload, request) {
+      adviceStatus.textContent = "Preparing an explanation with local Qwen…";
+      try {
+        const response = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payload,
+          signal: request.signal,
+        });
+        if (!response.ok) throw new Error("Explanation unavailable");
+        const cards = await response.json();
+        if (request.signal.aborted) return;
+        for (const card of cards) {
+          const item = document.createElement("li");
+          const title = document.createElement("strong");
+          title.textContent = card.title;
+          const explanation = document.createElement("p");
+          explanation.textContent = card.explanation;
+          item.append(title);
+          if (card.amount !== null) {
+            const fact = document.createElement("p");
+            fact.className = "advice-fact";
+            const detail = card.expense_name ? card.expense_name + " · " : "";
+            const month = card.month === null ? "" : " in month " + card.month;
+            fact.textContent = detail + card.amount_label + ": " + formatMoney(card.amount) + month;
+            item.append(fact);
+          }
+          item.append(explanation);
+          adviceCards.append(item);
+        }
+        adviceStatus.textContent = "";
+      } catch {
+        if (!request.signal.aborted) {
+          adviceStatus.textContent = "The AI explanation is unavailable. Your forecast is ready.";
+        }
+      } finally {
+        if (activeAnalysis === request) activeAnalysis = null;
+      }
+    }
+
+    function clearResults() {
+      activeAnalysis?.abort();
+      activeAnalysis = null;
+      adviceStatus.textContent = "";
+      adviceCards.replaceChildren();
+      results.hidden = true;
+      error.textContent = "";
+    }
+
+    function lineTotalPaise(quantity, price) {
+      const amount = parseMoneyInput(price);
+      if (!Number.isSafeInteger(quantity) || quantity < 1 || !amount) return null;
+      const [rupees, paise = ""] = amount.split(".");
+      return BigInt((rupees || "0") + paise.padEnd(2, "0")) * BigInt(quantity);
+    }
+
+    function formatPaise(paise) {
+      return formatMoney(String(paise / 100n) + "." + String(paise % 100n).padStart(2, "0"));
+    }
+
+    function updateCategoryTotal(group) {
+      let total = 0n;
+      for (const row of group.querySelectorAll(".expense")) {
+        const amount = lineTotalPaise(
+          Number(expenseField(row, "quantity").value),
+          expenseField(row, "unit_price").value,
+        );
+        row.querySelector(".row-total").textContent = amount === null ? "—" : formatPaise(amount);
+        if (expenseField(row, "enabled").checked && amount !== null) total += amount;
+      }
+      group.querySelector(".category-total").textContent = formatPaise(total);
+    }
+
+    function updateMoveOptions() {
+      for (const row of groups.querySelectorAll(".expense")) {
+        const current = row.closest(".expense-group").dataset.category;
+        const move = expenseField(row, "move");
+        move.replaceChildren(new Option("Move…", ""));
+        for (const group of groups.children) {
+          const target = group.dataset.category;
+          if (target !== current) move.add(new Option(target, target));
+        }
+        move.disabled = move.options.length === 1;
+      }
+    }
+
+    function addCategory(name) {
+      const existing = Array.from(groups.children).find((group) => group.dataset.category === name);
+      if (existing) return existing;
+
+      const group = categoryTemplate.content.firstElementChild.cloneNode(true);
+      group.dataset.category = name;
+      group.querySelector(".category-title").textContent = name;
+      group.querySelector(".expense-scroll").setAttribute("aria-label", name + " expenses");
+      group.querySelector(".add-item").addEventListener("click", () => {
+        expenseField(addExpense(group), "expense_name").focus();
+        savePlan();
+      });
+      groups.append(group);
+      updateCategoryTotal(group);
+      updateMoveOptions();
+      return group;
+    }
+
+    function addExpense(group, saved) {
+      const row = template.content.firstElementChild.cloneNode(true);
+      row.dataset.id = saved?.id ?? crypto.randomUUID();
+      const enabled = expenseField(row, "enabled");
+      const recurring = expenseField(row, "recurring");
+      const move = expenseField(row, "move");
+      const reviewPrice = row.querySelector(".review-price");
+      const unitPrice = expenseField(row, "unit_price");
+      const suggestedMonth = row.querySelector(".suggested-month");
+      suggestedMonth.hidden = !saved?.monthIsSuggested;
+      expenseField(row, "due_month").addEventListener("input", () => { suggestedMonth.hidden = true; });
+      reviewPrice.hidden = !saved?.priceNeedsReview;
+      reviewPrice.addEventListener("click", () => {
+        if (!parseMoneyInput(unitPrice.value)) {
+          unitPrice.reportValidity();
+          return;
+        }
+        reviewPrice.hidden = true;
+        validateMoneyInput(unitPrice);
+        savePlan();
+      });
+      enabled.addEventListener("change", () => {
+        row.classList.toggle("is-excluded", !enabled.checked);
+        for (const input of row.querySelectorAll("input:not([name=enabled])")) {
+          input.disabled = !enabled.checked;
+        }
+        validateMoneyInput(unitPrice);
+      });
+      recurring.addEventListener("change", () => {
+        expenseField(row, "quantity").setAttribute("aria-label", recurring.checked ? "Number of months" : "Quantity");
+        expenseField(row, "unit_price").setAttribute("aria-label",
+          recurring.checked ? "Monthly price assumption (₹)" : "Unit price assumption (₹)");
+      });
+      move.addEventListener("change", () => {
+        if (!move.value) return;
+        const previous = row.closest(".expense-group");
+        const target = addCategory(move.value);
+        target.open = true;
+        target.querySelector("tbody").append(row);
+        updateCategoryTotal(previous);
+        updateCategoryTotal(target);
+        updateMoveOptions();
+        move.focus();
+        savePlan();
+        clearResults();
+      });
+      row.querySelector(".remove-expense").addEventListener("click", () => {
+        const current = row.closest(".expense-group");
+        row.remove();
+        updateCategoryTotal(current);
+        clearResults();
+        current.querySelector(".add-item").focus();
+        savePlan();
+      });
+      if (saved) {
+        expenseField(row, "expense_name").value = saved.name;
+        expenseField(row, "quantity").value = saved.quantity;
+        expenseField(row, "unit_price").value = restoreMoney(saved.price);
+        expenseField(row, "due_month").value = saved.due === null ? "" : saved.due - activeMonth;
+        enabled.checked = saved.enabled;
+        recurring.checked = saved.recurring;
+        enabled.dispatchEvent(new Event("change"));
+        recurring.dispatchEvent(new Event("change"));
+        validateMoneyInput(unitPrice);
+      }
+      group.querySelector("tbody").append(row);
+      if (!saved) {
+        updateCategoryTotal(group);
+        updateMoveOptions();
+      }
+      clearResults();
+      return row;
+    }
+
+    function expenseInputs() {
+      return Array.from(groups.querySelectorAll(".expense"))
+        .filter((row) => expenseField(row, "enabled").checked)
+        .map((row) => ({
+          id: row.dataset.id,
+          name: expenseField(row, "expense_name").value,
+          category: row.closest(".expense-group").dataset.category,
+          quantity: Number(expenseField(row, "quantity").value),
+          unit_price: parseMoneyInput(expenseField(row, "unit_price").value),
+          due_month: Number(expenseField(row, "due_month").value),
+          recurring: expenseField(row, "recurring").checked,
+          enabled: true,
+        }));
+    }
+
+    function addNamedCategory() {
+      const name = categoryName.value.trim();
+      if (!name) {
+        categoryName.focus();
+        return;
+      }
+      const group = addCategory(name);
+      categoryName.value = "";
+      savePlan();
+      group.open = true;
+      group.querySelector(".add-item").focus();
+    }
+
+    addCategoryButton.addEventListener("click", addNamedCategory);
+    categoryName.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      addNamedCategory();
+    });
+    form.addEventListener("invalid", ({ target }) => {
+      const group = target.closest(".expense-group");
+      if (group) group.open = true;
+    }, true);
+    form.addEventListener("input", ({ target }) => {
+      const group = target.closest(".expense-group");
+      if (group) updateCategoryTotal(group);
+      savePlan();
+      clearResults();
+    });
+    groups.addEventListener("toggle", savePlan, true);
+    themeToggle.addEventListener("click", () => {
+      const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      applyTheme(theme);
+      try {
+        localStorage.setItem(themeKey, theme);
+      } catch {
+        storageNote.textContent = "The theme can be used in this tab but could not be saved.";
+      }
+    });
+    window.addEventListener("storage", (event) => {
+      if (event.key === planKey || event.key === null) {
+        if (event.newValue !== lastSaved) {
+          storageNote.textContent = "Another tab changed the saved plan. Refresh to load it. Edits in this tab aren’t being saved.";
+        }
+      }
+    });
+    startPlan();
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (calendarMonth() !== activeMonth) {
+        showRollover(snapshotPlan(), calendarMonth());
+        return;
+      }
+      const values = {
+        starting_savings: parseMoneyInput(form.elements.starting_savings.value),
+        monthly_saving: parseMoneyInput(form.elements.monthly_saving.value),
+        items: expenseInputs(),
+        annual_return_percent: form.elements.annual_return_percent.value,
+        gift_amount: parseMoneyInput(form.elements.gift_amount.value) || "0",
+        gift_month: Number(form.elements.gift_month.value),
+      };
+      const payload = JSON.stringify(values);
+      clearResults();
+      const request = new AbortController();
+      activeAnalysis = request;
+      fields.disabled = true;
+      status.textContent = "Calculating…";
+
+      try {
+        const response = await fetch("/api/calculate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payload,
+          signal: request.signal,
+        });
+        const data = await response.json();
+        if (request.signal.aborted) return;
+        if (!response.ok) {
+          error.textContent = typeof data.detail === "string"
+            ? data.detail
+            : data.detail?.[0]?.msg ?? "Check the savings and expense details.";
+          return;
+        }
+
+        document.querySelector("#lowest-balance").textContent =
+          formatMoney(data.lowest_balance) + " in month " + data.low_month;
+        document.querySelector("#minimum-saving").textContent = formatMoney(data.minimum_monthly_saving);
+        document.querySelector("#gift-note").hidden = !data.gift_outside_forecast;
+        document.querySelector("#spend-soon").textContent = formatMoney(data.spend_buckets["0-3"]);
+        document.querySelector("#spend-mid").textContent = formatMoney(data.spend_buckets["4-12"]);
+        document.querySelector("#spend-later").textContent = formatMoney(data.spend_buckets["13+"]);
+        displayedBalances = data.balances;
+        drawBalanceChart(displayedBalances);
+        balances.replaceChildren();
+        data.balances.forEach((balance, month) => {
+          const row = balances.insertRow();
+          row.insertCell().textContent = month;
+          row.insertCell().textContent = formatMoney(balance);
+        });
+        verdict.textContent = data.shortfall
+          ? `Shortfall of ${formatMoney(data.shortfall)} in month ${data.low_month}`
+          : "On track";
+        verdict.classList.toggle("shortfall", Boolean(data.shortfall));
+        results.hidden = false;
+        void explainForecast(payload, request);
+      } catch {
+        if (!request.signal.aborted) error.textContent = "Could not reach the calculator. Check that the local server is running.";
+      } finally {
+        fields.disabled = false;
+        status.textContent = "";
+      }
+    });
+  </script>
+</body>
+
+</html>
